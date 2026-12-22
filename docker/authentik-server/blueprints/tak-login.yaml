@@ -122,13 +122,14 @@ entries:
   # must both agree (policy_engine_mode: all) or everyone is made to enrol.
   # The default blueprint sets neither the stage's attributes nor the binding's
   # mode, so it does not undo these when it applies again.
+  #
+  # The device classes the stage accepts are left as the deployment has them:
+  # narrowing them here would stop static recovery codes, or any other class
+  # users already rely on, from being accepted.
   - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
     identifiers:
       name: default-authentication-mfa-validation
     attrs:
-      device_classes:
-        - totp
-        - webauthn
       not_configured_action: configure
       configuration_stages:
         - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]

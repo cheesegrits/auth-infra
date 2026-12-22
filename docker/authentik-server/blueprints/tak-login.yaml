@@ -169,3 +169,81 @@ entries:
       order: 20
     attrs:
       failure_result: true
+  # Machine and service accounts have no web login. An account is a machine
+  # account when the system that created it set attributes.machine_user.
+  #
+  # Two policies, because an expression that raises evaluates to False:
+  # the login flows bind one that answers "refuse this account?", so an
+  # error lets the login continue and can never lock an admin out, and the
+  # applications bind one that answers "allow this account?", so an error
+  # there refuses.
+  - model: authentik_policies_expression.expressionpolicy
+    id: refuse-machine-accounts
+    identifiers:
+      name: tak-login-refuse-machine-accounts
+    attrs:
+      expression: |
+        # True runs the deny stage, False skips it.
+        user = request.context.get("pending_user")
+        if not user:
+            return False
+        # Admins always pass, whatever else is set on the account.
+        if user.is_superuser:
+            return False
+        if user.type in ("service_account", "internal_service_account"):
+            return True
+        return bool((user.attributes or {}).get("machine_user", False))
+  - model: authentik_policies_expression.expressionpolicy
+    identifiers:
+      name: tak-application-allow-user-accounts
+    attrs:
+      expression: |
+        # True lets the account into the application.
+        user = request.user
+        if user.type in ("service_account", "internal_service_account"):
+            ak_message("Service accounts cannot sign in here.")
+            return False
+        if (user.attributes or {}).get("machine_user", False):
+            ak_message("Machine accounts cannot sign in here.")
+            return False
+        return True
+  - model: authentik_stages_deny.denystage
+    id: deny-machine-accounts
+    identifiers:
+      name: tak-login-deny-machine-accounts
+    attrs:
+      deny_message: This account cannot sign in here. Machine and service accounts have no web login.
+  # After the password and MFA steps, so the refusal tells nothing to someone
+  # who does not know the account's password, and before the session exists.
+  - model: authentik_flows.flowstagebinding
+    id: deny-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      stage: !KeyOf deny-machine-accounts
+      order: 90
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf deny-binding
+      policy: !KeyOf refuse-machine-accounts
+      order: 0
+    attrs:
+      failure_result: false
+  - model: authentik_flows.flowstagebinding
+    id: passkey-deny-binding
+    identifiers:
+      target: !KeyOf passkey
+      stage: !KeyOf deny-machine-accounts
+      order: 90
+    attrs:
+      evaluate_on_plan: false
+      re_evaluate_policies: true
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf passkey-deny-binding
+      policy: !KeyOf refuse-machine-accounts
+      order: 0
+    attrs:
+      failure_result: false

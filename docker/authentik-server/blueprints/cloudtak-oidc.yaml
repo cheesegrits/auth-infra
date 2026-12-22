@@ -17,6 +17,11 @@ entries:
       identifiers:
         name: Default - Provider invalidation flow
       required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: TAK - Login
+      required: true
   - model: authentik_providers_oauth2.scopemapping
     id: email
     identifiers:
@@ -53,6 +58,7 @@ entries:
         - !KeyOf email
         - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
   - model: authentik_core.application
+    id: application
     conditions:
       - !Env CLOUDTAK_OIDC_CLIENT_SECRET
       - !Find [authentik_crypto.certificatekeypair, [name, TAK Server OIDC]]
@@ -61,3 +67,15 @@ entries:
     attrs:
       name: CloudTAK
       provider: !KeyOf provider
+  # Backstop for the refusal on the login flow (see the login blueprint): a
+  # machine or service account that holds a session is still not let in.
+  - model: authentik_policies.policybinding
+    conditions:
+      - !Env CLOUDTAK_OIDC_CLIENT_SECRET
+      - !Find [authentik_crypto.certificatekeypair, [name, TAK Server OIDC]]
+    identifiers:
+      target: !KeyOf application
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, tak-application-allow-user-accounts]]
+      order: 0
+    attrs:
+      failure_result: false

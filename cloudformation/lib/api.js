@@ -44,6 +44,11 @@ export default {
             Type: 'String',
             Default: 'ops'
         },
+        CloudTAKSubdomain: {
+            Description: 'Subdomain of the CloudTAK that signs in through OIDC: ie "map" of map.example.com',
+            Type: 'String',
+            Default: 'map'
+        },
         ServerAutoScalingMaxCapacity: {
             Description: 'Maximum desired count for the Authentik server ECS service',
             Type: 'Number',
@@ -145,6 +150,20 @@ export default {
                     PasswordLength: 64
                 },
                 Name: cf.join([cf.stackName, '/tak-oidc']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
+        CloudTAKOIDCSecret: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' CloudTAK OIDC Client']),
+                GenerateSecretString: {
+                    SecretStringTemplate: '{"clientId": "cloudtak"}',
+                    GenerateStringKey: 'clientSecret',
+                    ExcludePunctuation: true,
+                    PasswordLength: 64
+                },
+                Name: cf.join([cf.stackName, '/cloudtak-oidc']),
                 KmsKeyId: cf.ref('KMS')
             }
         },
@@ -556,6 +575,7 @@ export default {
                         { Name: 'TAK_LOGIN_BACKGROUND',                         Value: cf.ref('LoginBackground') },
                         { Name: 'TAK_LOGIN_RECOVERY_URL',                       Value: cf.ref('LoginRecoveryURL') },
                         { Name: 'TAK_OIDC_REDIRECT_URI',                        Value: cf.join(['https://', cf.ref('TAKServerSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/login/redirect']) },
+                        { Name: 'CLOUDTAK_OIDC_REDIRECT_URI',                   Value: cf.join(['https://', cf.ref('CloudTAKSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/api/login/oidc/callback']) },
                         { Name: 'AUTHENTIK_STORAGE__BACKEND',                  Value: 's3' },
                         { Name: 'AUTHENTIK_STORAGE__S3__REGION',               Value: cf.region },
                         { Name: 'AUTHENTIK_STORAGE__S3__BUCKET_NAME',          Value: cf.ref('MediaBucket') }
@@ -566,7 +586,9 @@ export default {
                         { Name: 'AUTHENTIK_BOOTSTRAP_PASSWORD',     ValueFrom: cf.join([cf.ref('AuthentikAdminUserPassword'), ':password::']) },
                         { Name: 'AUTHENTIK_BOOTSTRAP_TOKEN',        ValueFrom: cf.ref('AuthentikAdminUserToken') },
                         { Name: 'TAK_OIDC_CLIENT_ID',               ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientId::']) },
-                        { Name: 'TAK_OIDC_CLIENT_SECRET',           ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientSecret::']) }
+                        { Name: 'TAK_OIDC_CLIENT_SECRET',           ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientSecret::']) },
+                        { Name: 'CLOUDTAK_OIDC_CLIENT_ID',          ValueFrom: cf.join([cf.ref('CloudTAKOIDCSecret'), ':clientId::']) },
+                        { Name: 'CLOUDTAK_OIDC_CLIENT_SECRET',      ValueFrom: cf.join([cf.ref('CloudTAKOIDCSecret'), ':clientSecret::']) }
                     ],
                     EnvironmentFiles: [
                         cf.if('S3ConfigValueSet',

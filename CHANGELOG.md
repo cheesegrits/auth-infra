@@ -12,9 +12,13 @@
 
 ### Pending Release
 
+### v3.18.0 - 2026-12-21
+
 - :tada: Login page blueprint: username and password on one page, a passkey login button, and `LoginTitle`, `LoginBackground` and `LoginRecoveryURL` parameters
 - :tada: Create a dedicated signing key, OAuth2 provider and `tak-server` application for TAK Server sign in, with the client credentials in the new `<stack>/tak-oidc` secret
 - :tada: Add `TAKServerSubdomain` parameter (default `ops`) which sets the allowed redirect URI
+- :tada: Create a `CloudTAK` OAuth2 provider and `cloudtak` application for CloudTAK sign in, signed by the same key, with the client credentials in the new `<stack>/cloudtak-oidc` secret
+- :tada: Add `CloudTAKSubdomain` parameter (default `map`) which sets the allowed CloudTAK redirect URI
 
 ### v3.17.0 - 2026-12-12
 

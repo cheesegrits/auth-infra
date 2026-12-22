@@ -12,6 +12,9 @@
 
 ### Pending Release
 
+- :arrow_up: Authentik@2026.11.1
+- :rocket: LDAP outpost image rebased onto 2026.11.1; it now carries one fix (the DN index), since successful-binds-only is in the release. Its Go builder image moves to the one upstream pins, as 2026.11.1 needs Go 1.27.5
+
 ### v3.18.1 - 2026-12-22
 
 - :arrow_up: Aurora PostgreSQL@18.7. Existing stacks keep their `DatabaseVersion` until it is passed on deploy; changing it is an in-place major version upgrade with database downtime

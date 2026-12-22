@@ -1,18 +1,18 @@
 # syntax=docker/dockerfile:1
 
-# Interim image: authentik 2026.11.0 LDAP outpost with two fixes that the
+# Interim image: authentik 2026.11.1 LDAP outpost with one fix that the
 # release does not carry:
 #   - the memory-searcher DN index (upstream PR #27120, open; lab record in
 #     frontend-cotak docs/scratches/outpost-lab/dn-index-lab-2026-10-16.md)
-#   - the session binder caching successful binds only (the one-condition
-#     change from upstream PR #24582, open)
-# The third fix the 2026.8.6 image carried, the cached binder applying
-# provider changes on refresh (upstream PR #27402), is in 2026.11.0 itself.
-# The builder compiles the outpost binary from the release tag plus the two
-# patch commits, using the same toolchain image and flags as upstream's
+# The two other fixes earlier images carried are in the release itself: the
+# cached binder applying provider changes on refresh (upstream PR #27402,
+# since 2026.11.0) and the session binder caching successful binds only
+# (upstream PR #24582, since 2026.11.1).
+# The builder compiles the outpost binary from the release tag plus the one
+# patch commit, using the same toolchain image and flags as upstream's
 # lifecycle/container/ldap.Dockerfile at that tag; the runtime stage is the
 # unmodified official image with only /ldap replaced. Revert to a plain
-# FROM ghcr.io/goauthentik/ldap:<version> once a release carries both.
+# FROM ghcr.io/goauthentik/ldap:<version> once a release carries it.
 #
 # BEFORE THIS IMAGE IS DEPLOYED: from 2026.11.0 the outpost does not cache a
 # bind whose session cookie has no expiry (upstream PR #28191). The user login
@@ -21,11 +21,10 @@
 # duration is also how long a changed password or a disabled account keeps
 # binding from the cache. 60 minutes is the agreed starting value.
 
-# lab/2026.11.0-dn-index = version/2026.11.0 + the DN-index commit + the
-# successful-binds-only commit
-ARG AUTHENTIK_REF=751360c03a25278b9daa9c8e60b01b31ffb3d7b5
+# lab/2026.11.1-dn-index = version/2026.11.1 + the DN-index commit
+ARG AUTHENTIK_REF=002c51f3f884ce89df513188b68d855c00933837
 
-FROM --platform=${BUILDPLATFORM} docker.io/library/golang:1.27-trixie@sha256:f18c3d73a184fb0582828510722e723b63a93f7188d11dd223d9be6f6880e65d AS builder
+FROM --platform=${BUILDPLATFORM} docker.io/library/golang:1.27-trixie@sha256:0927a69e8e51ee2a7c8a9eebd81faf0dc9b363f3192a7e84f8c9b41635565f3c AS builder
 
 ARG AUTHENTIK_REPO=https://github.com/dfpc-coe/authentik.git
 ARG AUTHENTIK_REF
@@ -53,7 +52,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     && CGO_ENABLED=1 GOFIPS140=latest GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${TARGETVARIANT#v}" \
     go build -o /go/ldap ./cmd/ldap
 
-FROM ghcr.io/goauthentik/ldap:2026.11.0
+FROM ghcr.io/goauthentik/ldap:2026.11.1
 
 LABEL org.opencontainers.image.source=https://github.com/dfpc-coe/auth-infra
 LABEL org.opencontainers.image.description="Authentik server for TAK server auth via LDAP"

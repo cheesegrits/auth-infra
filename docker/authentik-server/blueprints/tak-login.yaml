@@ -248,3 +248,33 @@ entries:
       order: 0
     attrs:
       failure_result: false
+  # With TAK_LOGIN_PASSWORD_CHANGE_URL set, passwords are changed in the system
+  # that provisions the accounts, not here: a password changed in authentik alone
+  # leaves the two out of step.
+  #
+  # The redirect is bound ahead of the default flow's own stages (they start at
+  # order 0), so both the "Change password" card on the user settings page and
+  # the flow's own address lead to the URL. The default blueprint does not
+  # manage this binding, so it is not removed when that blueprint applies again.
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Password change flow
+      required: true
+  - model: authentik_stages_redirect.redirectstage
+    id: password-change-redirect
+    conditions:
+      - !Env TAK_LOGIN_PASSWORD_CHANGE_URL
+    identifiers:
+      name: tak-password-change-redirect
+    attrs:
+      mode: static
+      keep_context: false
+      target_static: !Env TAK_LOGIN_PASSWORD_CHANGE_URL
+  - model: authentik_flows.flowstagebinding
+    conditions:
+      - !Env TAK_LOGIN_PASSWORD_CHANGE_URL
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-password-change]]
+      stage: !KeyOf password-change-redirect
+      order: -1

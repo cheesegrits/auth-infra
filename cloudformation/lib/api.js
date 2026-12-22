@@ -39,6 +39,11 @@ export default {
             Type: 'String',
             Default: ''
         },
+        LoginPasswordChangeURL: {
+            Description: 'Page that "Change password" in the user settings opens instead of the Authentik form - blank keeps the form',
+            Type: 'String',
+            Default: ''
+        },
         TAKServerSubdomain: {
             Description: 'Subdomain of the TAK Server that signs in through OIDC: ie "ops" of ops.example.com',
             Type: 'String',
@@ -574,6 +579,7 @@ export default {
                         { Name: 'TAK_LOGIN_TITLE',                              Value: cf.ref('LoginTitle') },
                         { Name: 'TAK_LOGIN_BACKGROUND',                         Value: cf.ref('LoginBackground') },
                         { Name: 'TAK_LOGIN_RECOVERY_URL',                       Value: cf.ref('LoginRecoveryURL') },
+                        { Name: 'TAK_LOGIN_PASSWORD_CHANGE_URL',                Value: cf.ref('LoginPasswordChangeURL') },
                         { Name: 'TAK_OIDC_REDIRECT_URI',                        Value: cf.join(['https://', cf.ref('TAKServerSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/login/redirect']) },
                         { Name: 'CLOUDTAK_OIDC_REDIRECT_URI',                   Value: cf.join(['https://', cf.ref('CloudTAKSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/api/login/oidc/callback']) },
                         { Name: 'AUTHENTIK_STORAGE__BACKEND',                  Value: 's3' },

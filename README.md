@@ -139,6 +139,7 @@ managers find the fields. The logo, favicon and CSS stay in the brand, which the
 | `LoginTitle` | `Log in` | Page heading |
 | `LoginBackground` | blank | Background image URL. Blank leaves the current background unchanged |
 | `LoginRecoveryURL` | blank | Where "Forgot password" sends the user. Blank adds no link. Clearing it later does not remove the link |
+| `LoginPasswordChangeURL` | blank | Where "Change password" in the user settings sends the user, for deployments where another system owns the passwords. Blank keeps the Authentik form. Clearing it later does not remove the redirect |
 
 The passkey button opens the `tak-passkey` flow, which signs the user in without a password or a separate MFA step. Users
 first enroll a passkey in their Authentik user settings. Authentik labels the button "Use a security key"; to rename it,

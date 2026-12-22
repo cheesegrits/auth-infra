@@ -12,6 +12,8 @@
 
 ### Pending Release
 
+- :tada: Add `LoginPasswordChangeURL` parameter: "Change password" in the user settings, and the `default-password-change` flow's own address, redirect to it instead of showing the Authentik form
+
 ### v3.18.1 - 2026-12-22
 
 - :arrow_up: Aurora PostgreSQL@18.7. Existing stacks keep their `DatabaseVersion` until it is passed on deploy; changing it is an in-place major version upgrade with database downtime

@@ -54,6 +54,11 @@ export default {
             Type: 'String',
             Default: 'map'
         },
+        COTAKWebsiteURL: {
+            Description: 'URL of the COTAK website that signs in through OIDC, without a trailing slash: ie "https://cotak.gov" - blank creates no website client and no brand',
+            Type: 'String',
+            Default: ''
+        },
         ServerAutoScalingMaxCapacity: {
             Description: 'Maximum desired count for the Authentik server ECS service',
             Type: 'Number',
@@ -169,6 +174,20 @@ export default {
                     PasswordLength: 64
                 },
                 Name: cf.join([cf.stackName, '/cloudtak-oidc']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
+        COTAKOIDCSecret: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' COTAK Website OIDC Client']),
+                GenerateSecretString: {
+                    SecretStringTemplate: '{"clientId": "cotak"}',
+                    GenerateStringKey: 'clientSecret',
+                    ExcludePunctuation: true,
+                    PasswordLength: 64
+                },
+                Name: cf.join([cf.stackName, '/cotak-oidc']),
                 KmsKeyId: cf.ref('KMS')
             }
         },
@@ -582,6 +601,8 @@ export default {
                         { Name: 'TAK_LOGIN_PASSWORD_CHANGE_URL',                Value: cf.ref('LoginPasswordChangeURL') },
                         { Name: 'TAK_OIDC_REDIRECT_URI',                        Value: cf.join(['https://', cf.ref('TAKServerSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/login/redirect']) },
                         { Name: 'CLOUDTAK_OIDC_REDIRECT_URI',                   Value: cf.join(['https://', cf.ref('CloudTAKSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/api/login/oidc/callback']) },
+                        { Name: 'COTAK_OIDC_URL',                               Value: cf.ref('COTAKWebsiteURL') },
+                        { Name: 'COTAK_BRAND_DOMAIN',                           Value: cf.join(['auth.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name']))]) },
                         { Name: 'AUTHENTIK_STORAGE__BACKEND',                  Value: 's3' },
                         { Name: 'AUTHENTIK_STORAGE__S3__REGION',               Value: cf.region },
                         { Name: 'AUTHENTIK_STORAGE__S3__BUCKET_NAME',          Value: cf.ref('MediaBucket') }
@@ -594,7 +615,9 @@ export default {
                         { Name: 'TAK_OIDC_CLIENT_ID',               ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientId::']) },
                         { Name: 'TAK_OIDC_CLIENT_SECRET',           ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientSecret::']) },
                         { Name: 'CLOUDTAK_OIDC_CLIENT_ID',          ValueFrom: cf.join([cf.ref('CloudTAKOIDCSecret'), ':clientId::']) },
-                        { Name: 'CLOUDTAK_OIDC_CLIENT_SECRET',      ValueFrom: cf.join([cf.ref('CloudTAKOIDCSecret'), ':clientSecret::']) }
+                        { Name: 'CLOUDTAK_OIDC_CLIENT_SECRET',      ValueFrom: cf.join([cf.ref('CloudTAKOIDCSecret'), ':clientSecret::']) },
+                        { Name: 'COTAK_OIDC_CLIENT_ID',             ValueFrom: cf.join([cf.ref('COTAKOIDCSecret'), ':clientId::']) },
+                        { Name: 'COTAK_OIDC_CLIENT_SECRET',         ValueFrom: cf.join([cf.ref('COTAKOIDCSecret'), ':clientSecret::']) }
                     ],
                     EnvironmentFiles: [
                         cf.if('S3ConfigValueSet',

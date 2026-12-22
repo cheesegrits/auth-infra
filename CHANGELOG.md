@@ -13,6 +13,9 @@
 ### Pending Release
 
 - :tada: Add `LoginPasswordChangeURL` parameter: "Change password" in the user settings, and the `default-password-change` flow's own address, redirect to it instead of showing the Authentik form
+- :rocket: Login MFA is required for `authentik Admins` only. Other users are asked once they have enrolled a device and are no longer made to enroll; `akadmin` is exempt
+- :tada: Machine and service accounts are refused at login and by the TAK Server and CloudTAK applications
+- :tada: Add `COTAKWebsiteURL` parameter: creates the COTAK website's OIDC client, with its secret in `<stack>/cotak-oidc`, and a brand for the Authentik host name with a locale-only user settings flow. Blank, the default, creates neither
 
 ### v3.18.1 - 2026-12-22
 

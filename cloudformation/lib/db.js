@@ -5,7 +5,7 @@ export default {
         DatabaseVersion: {
             Description: 'Aurora PostgreSQL database engine version',
             Type: 'String',
-            Default: '16.8'
+            Default: '18.7'
         }
     },
     Resources: {
@@ -98,7 +98,7 @@ export default {
                 DBClusterIdentifier: cf.ref('DBCluster'),
                 Engine: 'aurora-postgresql',
                 EngineVersion: cf.ref('DatabaseVersion'),
-                AllowMajorVersionUpgrade: false,
+                AllowMajorVersionUpgrade: true,
                 DBInstanceIdentifier: cf.join([cf.stackName, '-primary']),
                 MonitoringInterval: 60,
                 MonitoringRoleArn: cf.getAtt('DBMonitoringRole', 'Arn'),
@@ -116,7 +116,7 @@ export default {
                 DBClusterIdentifier: cf.ref('DBCluster'),
                 Engine: 'aurora-postgresql',
                 EngineVersion: cf.ref('DatabaseVersion'),
-                AllowMajorVersionUpgrade: false,
+                AllowMajorVersionUpgrade: true,
                 DBInstanceIdentifier: cf.join([cf.stackName, '-secondary']),
                 MonitoringInterval: 60,
                 MonitoringRoleArn: cf.getAtt('DBMonitoringRole', 'Arn'),

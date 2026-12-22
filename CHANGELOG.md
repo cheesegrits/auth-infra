@@ -12,6 +12,11 @@
 
 ### Pending Release
 
+### v3.18.1 - 2026-12-22
+
+- :arrow_up: Aurora PostgreSQL@18.7. Existing stacks keep their `DatabaseVersion` until it is passed on deploy; changing it is an in-place major version upgrade with database downtime
+- :rocket: DB instances set `AllowMajorVersionUpgrade` so the major version can change through the stack
+
 ### v3.18.0 - 2026-12-21
 
 - :tada: Login page blueprint: username and password on one page, a passkey login button, and `LoginTitle`, `LoginBackground` and `LoginRecoveryURL` parameters

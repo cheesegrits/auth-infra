@@ -2,7 +2,7 @@
     "name": "@tak-ps/auth-infra",
     "private": true,
     "type": "module",
-    "version": "3.17.0",
+    "version": "3.18.0",
     "description": "TAK Auth Infra",
     "homepage": "https://github.com/dfpc-coe/auth-infra#readme",
     "scripts": {

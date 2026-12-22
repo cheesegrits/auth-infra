@@ -1,0 +1,117 @@
+version: 1
+metadata:
+  name: COTAK - Brand
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Invalidation flow
+      required: true
+  # The COTAK website provisions the accounts in this authentik and is the
+  # record of their name, email and username. The default settings flow offers
+  # all three for editing, so the brand uses this one, which keeps only the
+  # default flow's Locale field.
+  - model: authentik_flows.flow
+    id: user-settings
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      slug: cotak-user-settings
+    attrs:
+      name: COTAK User settings
+      title: Your settings
+      designation: stage_configuration
+      authentication: require_authenticated
+  - model: authentik_stages_prompt.prompt
+    id: user-settings-field-locale
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      name: cotak-user-settings-field-locale
+    attrs:
+      order: 203
+      placeholder: Locale
+      placeholder_expression: false
+      initial_value: |
+        try:
+            return user.attributes.get("settings", {}).get("locale", "")
+        except:
+            return ''
+      initial_value_expression: true
+      required: true
+      type: ak-locale
+      field_key: attributes.settings.locale
+      label: Locale
+  - model: authentik_stages_prompt.promptstage
+    id: user-settings-prompt
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      name: cotak-user-settings-prompt
+    attrs:
+      fields:
+        - !KeyOf user-settings-field-locale
+      validation_policies: []
+  - model: authentik_stages_user_write.userwritestage
+    id: user-settings-write
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      name: cotak-user-settings-write
+    attrs:
+      user_creation_mode: never_create
+  - model: authentik_flows.flowstagebinding
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      target: !KeyOf user-settings
+      stage: !KeyOf user-settings-prompt
+    attrs:
+      order: 20
+  - model: authentik_flows.flowstagebinding
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      target: !KeyOf user-settings
+      stage: !KeyOf user-settings-write
+    attrs:
+      order: 100
+  # A brand of its own for the host name authentik is served on, in front of the
+  # default brand. The logo, favicon and background are the website's own files:
+  # the browser loads them, authentik never fetches them.
+  - model: authentik_brands.brand
+    conditions:
+      - !Env COTAK_BRAND_DOMAIN
+      - !Env COTAK_OIDC_URL
+    identifiers:
+      domain: !Env COTAK_BRAND_DOMAIN
+    attrs:
+      default: false
+      branding_title: COTAK
+      branding_logo: !Format ["%s/images/cotak_logo.png", !Env COTAK_OIDC_URL]
+      branding_favicon: !Format ["%s/favicon.cotak.png", !Env COTAK_OIDC_URL]
+      branding_default_flow_background: !Format ["%s/images/login-map-bg.png", !Env COTAK_OIDC_URL]
+      # This blueprint owns the custom CSS: a rule added by hand in the admin
+      # interface is lost the next time it applies, so add rules here.
+      # The logo at the size the website's own login page shows it.
+      branding_custom_css: |
+        img.branding-logo {
+          max-height: 12.75rem;
+          width: auto;
+        }
+      # Named, not left empty: with no login or logout flow on the brand,
+      # authentik takes the first flow of that kind by slug.
+      flow_authentication: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      flow_invalidation: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      flow_user_settings: !KeyOf user-settings

@@ -7,6 +7,16 @@ entries:
       identifiers:
         name: Default - Authentication flow
       required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - TOTP MFA setup flow
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - WebAuthn MFA setup flow
+      required: true
   - model: authentik_flows.flow
     identifiers:
       slug: default-authentication-flow
@@ -103,3 +113,59 @@ entries:
         - email
         - username
       recovery_flow: !KeyOf recovery
+  # MFA on the default login flow: required for authentik admins, asked of
+  # anyone else only if they have enrolled a device, never forced on them.
+  #
+  # The default blueprint binds a policy to this step that runs it for every
+  # password login. That is harmless while the stage skips users with no
+  # device, but the stage below sends them to set one up, so the two policies
+  # must both agree (policy_engine_mode: all) or everyone is made to enrol.
+  # The default blueprint sets neither the stage's attributes nor the binding's
+  # mode, so it does not undo these when it applies again.
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    identifiers:
+      name: default-authentication-mfa-validation
+    attrs:
+      device_classes:
+        - totp
+        - webauthn
+      not_configured_action: configure
+      configuration_stages:
+        - !Find [authentik_stages_authenticator_webauthn.authenticatorwebauthnstage, [name, default-authenticator-webauthn-setup]]
+        - !Find [authentik_stages_authenticator_totp.authenticatortotpstage, [name, default-authenticator-totp-setup]]
+  - model: authentik_policies_expression.expressionpolicy
+    id: mfa-required
+    identifiers:
+      name: tak-login-mfa-required
+    attrs:
+      expression: |
+        # True runs the MFA step, False skips it.
+        pending_user = request.context.get("pending_user")
+        if not pending_user:
+            return False
+        # The bootstrap account stays password only, as the way back in if
+        # an admin's device is lost.
+        if pending_user.username == "akadmin":
+            return False
+        # A passkey login has already verified the user.
+        flow_plan = request.context.get("flow_plan")
+        if flow_plan and flow_plan.context.get("auth_method") == "auth_webauthn_pwl":
+            return False
+        if ak_is_group_member(pending_user, name="authentik Admins"):
+            return True
+        return ak_user_has_authenticator(pending_user)
+  - model: authentik_flows.flowstagebinding
+    id: mfa-binding
+    identifiers:
+      target: !Find [authentik_flows.flow, [slug, default-authentication-flow]]
+      stage: !Find [authentik_stages_authenticator_validate.authenticatorvalidatestage, [name, default-authentication-mfa-validation]]
+      order: 30
+    attrs:
+      policy_engine_mode: all
+  - model: authentik_policies.policybinding
+    identifiers:
+      target: !KeyOf mfa-binding
+      policy: !KeyOf mfa-required
+      order: 20
+    attrs:
+      failure_result: true

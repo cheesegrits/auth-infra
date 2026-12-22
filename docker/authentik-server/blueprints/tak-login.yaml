@@ -1,0 +1,105 @@
+version: 1
+metadata:
+  name: TAK - Login
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Authentication flow
+      required: true
+  - model: authentik_flows.flow
+    identifiers:
+      slug: default-authentication-flow
+    attrs:
+      compatibility_mode: true
+  - model: authentik_flows.flow
+    conditions:
+      - !Env TAK_LOGIN_BACKGROUND
+    identifiers:
+      slug: default-authentication-flow
+    attrs:
+      background: !Env TAK_LOGIN_BACKGROUND
+  - model: authentik_flows.flow
+    id: passkey
+    identifiers:
+      slug: tak-passkey
+    attrs:
+      name: TAK Passkey Login
+      title: !Env [TAK_LOGIN_TITLE, Log in]
+      designation: authentication
+      authentication: none
+      compatibility_mode: true
+  - model: authentik_flows.flow
+    conditions:
+      - !Env TAK_LOGIN_BACKGROUND
+    identifiers:
+      slug: tak-passkey
+    attrs:
+      background: !Env TAK_LOGIN_BACKGROUND
+  - model: authentik_stages_authenticator_validate.authenticatorvalidatestage
+    id: passkey-validate
+    identifiers:
+      name: tak-passkey-validate
+    attrs:
+      device_classes:
+        - webauthn
+      not_configured_action: deny
+      webauthn_user_verification: required
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf passkey
+      stage: !KeyOf passkey-validate
+      order: 10
+  - model: authentik_flows.flowstagebinding
+    identifiers:
+      target: !KeyOf passkey
+      stage: !Find [authentik_stages_user_login.userloginstage, [name, default-authentication-login]]
+      order: 100
+  - model: authentik_stages_identification.identificationstage
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      password_stage: !Find [authentik_stages_password.passwordstage, [name, default-authentication-password]]
+      passwordless_flow: !KeyOf passkey
+      pretend_user_exists: true
+  - model: authentik_flows.flow
+    id: recovery
+    conditions:
+      - !Env TAK_LOGIN_RECOVERY_URL
+    identifiers:
+      slug: tak-recovery
+    attrs:
+      name: TAK Recovery
+      title: Reset your password
+      designation: recovery
+      authentication: none
+  - model: authentik_stages_redirect.redirectstage
+    id: recovery-redirect
+    conditions:
+      - !Env TAK_LOGIN_RECOVERY_URL
+    identifiers:
+      name: tak-recovery-redirect
+    attrs:
+      mode: static
+      keep_context: false
+      target_static: !Env TAK_LOGIN_RECOVERY_URL
+  - model: authentik_flows.flowstagebinding
+    conditions:
+      - !Env TAK_LOGIN_RECOVERY_URL
+    identifiers:
+      target: !KeyOf recovery
+      stage: !KeyOf recovery-redirect
+      order: 10
+  - model: authentik_stages_identification.identificationstage
+    conditions:
+      - !Env TAK_LOGIN_RECOVERY_URL
+    identifiers:
+      name: default-authentication-identification
+    attrs:
+      user_fields:
+        - email
+        - username
+      recovery_flow: !KeyOf recovery

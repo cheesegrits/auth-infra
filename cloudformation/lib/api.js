@@ -24,6 +24,26 @@ export default {
             AllowedValues: ['true', 'false'],
             Default: 'false'
         },
+        LoginTitle: {
+            Description: 'Heading of the login page: ie "COTAK Login"',
+            Type: 'String',
+            Default: 'Log in'
+        },
+        LoginBackground: {
+            Description: 'URL of the login page background image - blank leaves the current background unchanged',
+            Type: 'String',
+            Default: ''
+        },
+        LoginRecoveryURL: {
+            Description: 'Page that the "Forgot password" link of the login page opens - blank adds no link',
+            Type: 'String',
+            Default: ''
+        },
+        TAKServerSubdomain: {
+            Description: 'Subdomain of the TAK Server that signs in through OIDC: ie "ops" of ops.example.com',
+            Type: 'String',
+            Default: 'ops'
+        },
         ServerAutoScalingMaxCapacity: {
             Description: 'Maximum desired count for the Authentik server ECS service',
             Type: 'Number',
@@ -111,6 +131,20 @@ export default {
                     PasswordLength: 32
                 },
                 Name: cf.join([cf.stackName, '/svc']),
+                KmsKeyId: cf.ref('KMS')
+            }
+        },
+        TAKOIDCSecret: {
+            Type: 'AWS::SecretsManager::Secret',
+            Properties: {
+                Description: cf.join([cf.stackName, ' TAK Server OIDC Client']),
+                GenerateSecretString: {
+                    SecretStringTemplate: '{"clientId": "tak-server"}',
+                    GenerateStringKey: 'clientSecret',
+                    ExcludePunctuation: true,
+                    PasswordLength: 64
+                },
+                Name: cf.join([cf.stackName, '/tak-oidc']),
                 KmsKeyId: cf.ref('KMS')
             }
         },
@@ -518,6 +552,10 @@ export default {
                         { Name: 'AUTHENTIK_POSTGRESQL__READ_REPLICAS__0__HOST', Value: cf.getAtt('DBCluster', 'ReadEndpoint.Address') },
                         { Name: 'AUTHENTIK_POSTGRESQL__READ_REPLICAS__0__USER', Value: cf.sub('{{resolve:secretsmanager:${AWS::StackName}/rds/secret:SecretString:username:AWSCURRENT}}') },
                         { Name: 'AUTHENTIK_BOOTSTRAP_EMAIL',                    Value: cf.ref('AuthentikAdminUserEmail') },
+                        { Name: 'TAK_LOGIN_TITLE',                              Value: cf.ref('LoginTitle') },
+                        { Name: 'TAK_LOGIN_BACKGROUND',                         Value: cf.ref('LoginBackground') },
+                        { Name: 'TAK_LOGIN_RECOVERY_URL',                       Value: cf.ref('LoginRecoveryURL') },
+                        { Name: 'TAK_OIDC_REDIRECT_URI',                        Value: cf.join(['https://', cf.ref('TAKServerSubdomain'), '.', cf.importValue(cf.join(['tak-vpc-', cf.ref('Environment'), '-hosted-zone-name'])), '/login/redirect']) },
                         { Name: 'AUTHENTIK_STORAGE__BACKEND',                  Value: 's3' },
                         { Name: 'AUTHENTIK_STORAGE__S3__REGION',               Value: cf.region },
                         { Name: 'AUTHENTIK_STORAGE__S3__BUCKET_NAME',          Value: cf.ref('MediaBucket') }
@@ -526,7 +564,9 @@ export default {
                         { Name: 'AUTHENTIK_POSTGRESQL__PASSWORD',   ValueFrom: cf.join([cf.ref('DBMasterSecret'), ':password::']) },
                         { Name: 'AUTHENTIK_SECRET_KEY',             ValueFrom: cf.ref('AuthentikSecretKey') },
                         { Name: 'AUTHENTIK_BOOTSTRAP_PASSWORD',     ValueFrom: cf.join([cf.ref('AuthentikAdminUserPassword'), ':password::']) },
-                        { Name: 'AUTHENTIK_BOOTSTRAP_TOKEN',        ValueFrom: cf.ref('AuthentikAdminUserToken') }
+                        { Name: 'AUTHENTIK_BOOTSTRAP_TOKEN',        ValueFrom: cf.ref('AuthentikAdminUserToken') },
+                        { Name: 'TAK_OIDC_CLIENT_ID',               ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientId::']) },
+                        { Name: 'TAK_OIDC_CLIENT_SECRET',           ValueFrom: cf.join([cf.ref('TAKOIDCSecret'), ':clientSecret::']) }
                     ],
                     EnvironmentFiles: [
                         cf.if('S3ConfigValueSet',

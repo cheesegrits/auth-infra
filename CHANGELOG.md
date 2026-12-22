@@ -12,6 +12,10 @@
 
 ### Pending Release
 
+- :tada: Login page blueprint: username and password on one page, a passkey login button, and `LoginTitle`, `LoginBackground` and `LoginRecoveryURL` parameters
+- :tada: Create a dedicated signing key, OAuth2 provider and `tak-server` application for TAK Server sign in, with the client credentials in the new `<stack>/tak-oidc` secret
+- :tada: Add `TAKServerSubdomain` parameter (default `ops`) which sets the allowed redirect URI
+
 ### v3.17.0 - 2026-12-12
 
 - :rocket: Server and worker connect to Aurora with `sslmode=verify-full` against the RDS CA bundles (commercial and GovCloud) baked into the server image; they previously used Authentik's default, `disable`

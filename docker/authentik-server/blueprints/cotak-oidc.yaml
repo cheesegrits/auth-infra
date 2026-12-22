@@ -1,0 +1,173 @@
+version: 1
+metadata:
+  name: COTAK - OIDC
+entries:
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: System - OAuth2 Provider - Scopes
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Provider authorization flow (implicit consent)
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: Default - Invalidation flow
+      required: true
+  - model: authentik_blueprints.metaapplyblueprint
+    attrs:
+      identifiers:
+        name: TAK - Login
+      required: true
+  # The COTAK website (cotak.gov) provisions the accounts in this authentik and
+  # signs its own users in through it. It matches a login to its user by the
+  # cotak_id attribute it writes on every account it creates.
+  - model: authentik_providers_oauth2.scopemapping
+    id: scope-cotak
+    identifiers:
+      name: "COTAK OAuth Mapping: 'cotak' (cotak_id, machine_user)"
+    attrs:
+      scope_name: cotak
+      description: "COTAK identity"
+      expression: |
+        return {
+            "cotak_id": request.user.attributes.get("cotak_id"),
+            "machine_user": bool(request.user.attributes.get("machine_user", False)),
+        }
+  # The default profile scope also sends every group the user is in. A COTAK
+  # user can be in hundreds, the website reads none of them, and the ID token
+  # rides in the end-session URL.
+  - model: authentik_providers_oauth2.scopemapping
+    id: scope-profile
+    identifiers:
+      name: "COTAK OAuth Mapping: OpenID 'profile' (no groups)"
+    attrs:
+      scope_name: profile
+      description: "Name and username"
+      expression: |
+        return {
+            "name": request.user.name,
+            "preferred_username": request.user.username,
+        }
+  # The website only provisions accounts whose email it has verified.
+  - model: authentik_providers_oauth2.scopemapping
+    id: scope-email
+    identifiers:
+      name: "COTAK OAuth Mapping: OpenID 'email' (verified)"
+    attrs:
+      scope_name: email
+      description: "Email address"
+      expression: |
+        return {
+            "email": request.user.email,
+            "email_verified": True
+        }
+  - model: authentik_providers_oauth2.oauth2provider
+    id: provider
+    conditions:
+      - !Env COTAK_OIDC_CLIENT_SECRET
+      - !Env COTAK_OIDC_URL
+      - !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+    identifiers:
+      name: COTAK
+    attrs:
+      client_type: confidential
+      client_id: !Env COTAK_OIDC_CLIENT_ID
+      client_secret: !Env COTAK_OIDC_CLIENT_SECRET
+      grant_types:
+        - authorization_code
+        - refresh_token
+      # No login flow of its own: it uses the brand's, default-authentication-flow,
+      # the same one CloudTAK and TAK Server use. Set to null so that a provider
+      # this blueprint takes over does not keep an older flow.
+      authentication_flow: null
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      # Logging out of the website ends the authentik session as well, with no
+      # screen in between. default-provider-invalidation-flow, which CloudTAK and
+      # TAK Server use, stops at a screen that offers "Log out of <brand>" to
+      # someone who has just logged out of the site that carries that name, and
+      # leaves the authentik session alive if they close it.
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      # The website verifies RS256 only, which needs an RSA key.
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      redirect_uris:
+        - matching_mode: strict
+          url: !Format ["%s/auth/authentik/callback", !Env COTAK_OIDC_URL]
+          redirect_uri_type: authorization
+        - matching_mode: strict
+          url: !Format ["%s/", !Env COTAK_OIDC_URL]
+          redirect_uri_type: logout
+      # When the authentik session ends, by any route, the website is told and
+      # ends its own session for that user. The worker makes that call, so
+      # COTAK_OIDC_BACKCHANNEL_URL can name another address for it where the
+      # worker cannot use the public one (a local setup whose certificate the
+      # worker does not trust). Unset, it is built from COTAK_OIDC_URL.
+      logout_method: backchannel
+      logout_uri: !Env [COTAK_OIDC_BACKCHANNEL_URL, !Format ["%s/auth/authentik/backchannel-logout", !Env COTAK_OIDC_URL]]
+      include_claims_in_id_token: true
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      access_code_validity: minutes=1
+      access_token_validity: hours=1
+      refresh_token_validity: days=30
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !KeyOf scope-email
+        - !KeyOf scope-profile
+        - !KeyOf scope-cotak
+  - model: authentik_core.application
+    id: application
+    conditions:
+      - !Env COTAK_OIDC_CLIENT_SECRET
+      - !Env COTAK_OIDC_URL
+      - !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+    identifiers:
+      slug: cotak
+    attrs:
+      name: COTAK
+      provider: !KeyOf provider
+      meta_launch_url: !Env COTAK_OIDC_URL
+      # Both policies below must pass.
+      policy_engine_mode: all
+  # Backstop for the refusal on the login flow (see the login blueprint): a
+  # machine or service account that holds a session is still not let in.
+  - model: authentik_policies.policybinding
+    conditions:
+      - !Env COTAK_OIDC_CLIENT_SECRET
+      - !Env COTAK_OIDC_URL
+      - !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+    identifiers:
+      target: !KeyOf application
+      policy: !Find [authentik_policies_expression.expressionpolicy, [name, tak-application-allow-user-accounts]]
+      order: 0
+    attrs:
+      failure_result: false
+  # Only accounts the website provisioned can sign in to it. This test is on
+  # this application alone, not on the login flow: an account with no cotak_id,
+  # such as akadmin, still logs in to authentik itself and to the other
+  # applications.
+  - model: authentik_policies_expression.expressionpolicy
+    id: require-cotak-id
+    identifiers:
+      name: cotak-application-require-cotak-id
+    attrs:
+      expression: |
+        # True lets the account into the application.
+        if "cotak_id" not in (request.user.attributes or {}):
+            ak_message("This account is not a COTAK user.")
+            return False
+        return True
+  - model: authentik_policies.policybinding
+    conditions:
+      - !Env COTAK_OIDC_CLIENT_SECRET
+      - !Env COTAK_OIDC_URL
+      - !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+    identifiers:
+      target: !KeyOf application
+      policy: !KeyOf require-cotak-id
+      order: 10
+    attrs:
+      failure_result: false

@@ -1,4 +1,4 @@
-ARG AUTHENTIK_VERSION=2026.11.0
+ARG AUTHENTIK_VERSION=2026.11.1
 
 # Commercial and GovCloud RDS CAs are published as separate bundles
 FROM --platform=$BUILDPLATFORM docker.io/library/alpine:3 AS rds-ca
